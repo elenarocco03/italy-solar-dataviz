@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What solar power earns in Italy, 2016–2025: one day, hour by hour</title>
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<script src="data/daily.js"></script>
+<style>
+  /* Task 12: the price of electricity hour by hour, with solar output or demand behind it, a second line to compare,
+     and a calendar of every day to pick from. */
+  :root { --fs: 13px; --fs-header: 14px; --ink:#191919; --muted:#555; --line:#ddd; --panel:#f5f6f8; --theme:#1f5aa8; accent-color: var(--theme); }
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; color: var(--ink); font-size: var(--fs); }
+  header { display: flex; align-items: center; gap: .6em; padding: .5em 1em .2em; font-size: var(--fs-header); }
+  h1 { font-size: 1.5em; margin: 0; }
+  .sub { margin: .1em 0 0; color: #333; font-size: 1.1em; font-weight: 650; }
+  h2 { font-size: 1.45em; margin: 0 0 .3em; }
+  .row { display: flex; flex-wrap: wrap; gap: .35em .6em; align-items: center; margin: .25em 0; }
+  .row > b { font-weight: 650; }
+  button, select, input { font: inherit; }
+  button { border: 1px solid #aaa; background: #fff; padding: .1em .5em; border-radius: .25em; cursor: pointer; }
+  select:disabled, input:disabled { opacity: .45; }
+  .muted { color: var(--muted); }
+  .note { font-size: 1em; color: #333; margin: .2em 0 0; line-height: 1.35; }
+  #reset { border: 2px solid var(--theme); color: var(--theme); font-weight: 650; }
+  #guidebtn { background: #1f5aa8; border-color: #1f5aa8; color: #fff; margin-left: auto; font-weight: 650; }
+  header button { white-space: nowrap; font-size: 1.1em; padding: .25em 1.6em; }
+  main { padding: .2em 1em 1em; }
+  .card { background: var(--panel); border-radius: .4em; padding: .5em .7em; margin-bottom: .8em;
+          display: flex; flex-direction: column; height: calc(100vh - 5em); min-height: 720px; }
+  .controls { display: grid; grid-template-columns: 1fr auto; gap: .2em 1.5em; align-items: start; font-size: 1.1em; }
+  .slidewrap { flex: 1 1 8em; display: flex; flex-direction: column; min-width: 8em; }
+  #slider { width: 100%; margin: 0; }
+  .yearticks { position: relative; height: 1.2em; font-size: .8em; color: var(--muted); }
+  .yearticks span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+  .yearticks span:first-child { transform: none; }
+  .yearticks span:last-child { transform: translateX(-100%); }
+  #datelabel { font-weight: 650; white-space: nowrap; }
+  #dayinfo { font-size: 1.05em; line-height: 1.45; background: #fff; border-left: .25em solid #1f5aa8; border-radius: .25em; padding: .35em .6em; margin: .4em 0 .3em; min-height: 2.2em; }
+  #day { flex: 1 1 0; min-height: 0; overflow: hidden; }
+  #strip { height: 175px; flex: none; }
+  .striplab { font-size: 1.05em; margin: .5em 0 0; }
+  @media (max-width: 1100px) { .controls { grid-template-columns: 1fr; } }
+  @media (max-width: 860px) { .card { height: auto; } .chartbox { flex: none; height: 420px; } }
+  footer { font-size: .85em; color: var(--muted); padding: .6em 1.4em 2em; border-top: 1px solid var(--line); line-height: 1.55; }
+  dialog { max-width: 46em; border: none; border-radius: .4em; padding: 1em 1.4em; line-height: 1.5; }
+  dialog::backdrop { background: rgba(0,0,0,.35); }
+  dialog dt { font-weight: 650; margin-top: .7em; }
+  dialog dd { margin: .1em 0 0; }
+
+  /* controls */
+  .transport { display: flex; align-items: center; gap: .5em; font-size: 1.1em; }
+  #play { background: var(--theme); color: #fff; border-color: var(--theme); font-weight: 700; font-size: 1.15em; padding: .3em 1.2em; border-radius: .35em; min-width: 6.5em; }
+  .hint { color: var(--muted); font-size: .85em; }
+  .sq { display: inline-block; width: .9em; height: .9em; background: #e3e3e3; border: 1px solid #bbb; vertical-align: -.1em; }
+  .panel .range { display: grid; grid-template-columns: auto 1fr; gap: 0 .5em; align-items: center; margin-top: .4em; }
+  /* the date field lies invisibly over its button, so the browser opens its calendar right there */
+  .pick { position: relative; display: inline-block; }
+  .pick input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; }
+  /* figures on the left, price axis on the right, on one line (it lights up when another axis would fit better) */
+  .inforow { display: flex; gap: .7em; align-items: center; }
+  .inforow #dayinfo { flex: 1 1 auto; min-width: 0; }
+  .inforow label { margin-right: 4px; font-weight: 650; white-space: nowrap; }
+  .chartbox { position: relative; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+  #paxis { width: 9.5em; }   /* fixed: it must not jump during Play when an option gets "(fits better)" */
+  #paxis.better { outline: 3px solid var(--theme); outline-offset: 1px; background: #dbe8f8; font-weight: 650; }
+  dialog h3 { font-size: 1.15em; margin: 1.1em 0 .3em; color: var(--theme); } dialog p { margin: .3em 0; } dialog li { margin: .25em 0; }
+  #pickdate { white-space: nowrap; font-size: .9em; }
+  /* the strip: first what it is (the overview), then what to do with it, in the colour of the controls */
+  .cta { color: var(--theme); font-weight: 650; margin-left: .5em; }
+  #strip .nsewdrag { cursor: pointer !important; }
+  /* one screen: the page never scrolls to reach a control; the charts take what is left */
+  body { height: 100vh; display: flex; flex-direction: column; overflow-y: auto; }
+  header { flex: none; padding: .35em 1em .15em; }
+  header button { padding: .2em 1.3em; }
+  #dayinfo { margin: .3em 0 .2em; padding: .25em .6em; line-height: 1.35; }
+  .note { margin: .1em 0 0; font-size: .95em; }
+  .striplab { margin: .3em 0 0; font-size: .95em; }
+  #strip { height: 150px; }
+
+  .layout { display: grid; grid-template-columns: 18em 1fr; gap: .7em; padding: .2em 1em .6em; flex: 1 0 auto; height: calc(100vh - 4em); min-height: 520px; }
+  .panel { background: var(--panel); border-radius: .4em; padding: .5em .75em; overflow-y: auto; }
+  .panel section { padding: .1em 0 .45em; border-bottom: 1px solid var(--line); margin-bottom: .45em; }
+  .panel h3 { font-size: 1.05em; margin: 0 0 .35em; text-transform: uppercase; letter-spacing: .03em; display: flex; align-items: center; gap: .45em; }
+  .panel h3 .n { display: inline-flex; width: 1.5em; height: 1.5em; border-radius: 50%; background: var(--theme); color: #fff; align-items: center; justify-content: center; font-size: .85em; }
+  .panel select, .panel input[type=date] { width: 100%; margin: .15em 0; }
+  .panel label { display: block; margin: .2em 0; }
+  .panel label.check { display: flex; align-items: center; gap: .4em; }
+  .panel label.check input { width: auto; }
+  .layout > .card { margin: 0; height: auto; min-height: 0; padding: .45em .7em; }
+  /* phones and narrow windows: chart first, then the controls, one under the other */
+  @media (max-width: 760px) {
+    header, .transport { flex-wrap: wrap; } header > div { flex: 1 1 100%; } #guidebtn { margin-left: 0; }
+    .layout { grid-template-columns: minmax(0, 1fr); height: auto; } .layout > .card { order: -1; }
+    .slidewrap { order: 9; flex-basis: 100%; } .chartbox { flex: none; height: 360px; } .inforow { flex-wrap: wrap; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div><h1>What solar power earns in Italy, 2016–2025</h1>
+  <p class="sub">Electricity price over the 24 hours of the day, with solar output and demand</p></div>
+  <button id="guidebtn">? Guide</button><button id="reset">Reset all</button>
+</header>
+
+<main class="layout">
+  <aside class="panel">
+    <section><h3><span class="n">1</span> Where</h3>
+      <select id="zonesel"></select></section>
+    <section><h3><span class="n">2</span> When</h3>
+      <label>show the 24 hours of <select id="mode">
+        <option value="day">one single day</option>
+        <option value="month">the average day of a month</option><option value="s3">the average spring day (Mar–May)</option><option value="s6">the average summer day (Jun–Aug)</option><option value="s9">the average autumn day (Sep–Nov)</option><option value="s12">the average winter day (Dec–Feb)</option><option value="year">the average day of a year</option></select></label>
+      <span class="hint" id="modenote"></span>
+      <div class="range"><span>Play from</span><span><input type="date" id="from" aria-label="from"><select id="fromyear" aria-label="from year"></select></span>
+        <span>to</span><span><input type="date" id="to" aria-label="to"><select id="toyear" aria-label="to year"></select></span>
+        <span>speed</span><select id="speed" aria-label="speed"><option value="500">slow</option><option value="180" selected>medium</option><option value="60">fast</option></select></div>
+    </section>
+    <section><h3><span class="n">3</span> Compare with</h3>
+      <select id="cmp"><option value="none">nothing</option><option value="zone">another zone</option><option value="year">the same period in another year</option></select>
+      <select id="cmpzone"></select><select id="cmpyear"></select></section>
+    <section><h3><span class="n">4</span> Show</h3>
+      <label>price as <select id="unit"><option value="eur">€/MWh</option><option value="rel">÷ the day's average</option></select></label>
+      <label>background <select id="bg"><option value="share">solar output ÷ demand</option><option value="load">demand (GW)</option></select><span id="bgnote" class="hint"></span></label>
+      <label class="check"><input type="checkbox" id="avgline"> average price (dashed)</label>
+      <label class="check"><input type="checkbox" id="capline"> capture price (dotted)</label></section>
+  </aside>
+  <section class="card">
+    <div class="transport">
+      <button id="play">▶ Play</button>
+      <button id="prev" title="previous">◀</button>
+      <div class="slidewrap"><input type="range" id="slider" min="0" step="1"><div class="yearticks" id="yearticks"></div></div>
+      <button id="next" title="next">▶</button>
+      <span id="datelabel"></span>
+      <span class="pick"><button id="pickdate" title="go to a date">📅 go to a date</button><input type="date" id="date" tabindex="-1" aria-label="date"></span>
+      <span id="goto">📅 go to <select id="gomonth" aria-label="month"></select> <select id="goyear" aria-label="year"></select></span>
+    </div>
+    <div class="inforow"><div id="dayinfo"></div><label>Price axis <select id="paxis"><option value="100">0–100 €/MWh</option><option value="200">0–200 €/MWh</option><option value="400">0–400 €/MWh</option><option value="900">0–900 €/MWh</option></select></label></div>
+    <div class="chartbox"><div id="day"></div></div>
+    <p class="note"><span id="bgline"></span> <b style="color:#c51b7d">Magenta triangles</b>: hours priced above the axis. <span id="nodata"><span class="sq"></span> no data for that hour.</span></p>
+    <p class="striplab"><span id="striptitle"></span> <span class="cta">Click any day to see its 24 hours above</span></p>
+    <div id="strip"></div>
+  </section>
+</main>
+
+<dialog id="guide">
+  <button id="guideclose" style="float:right">Close</button>
+  <h2>Guide</h2>
+  <h3>Why Italy has several electricity prices</h3>
+  <p>The Italian power market is split into seven zones: North, Centre-North, Centre-South, South, Calabria, Sicily and Sardinia. While the power lines between them can carry all the power traded, the zones share one price. When a line is full, the market splits, and the zone with too much power gets a lower price than the others. This often happens in the South and on the islands, at midday.</p>
+  <p>For Italy (whole country) the page shows the PUN index (<i>Prezzo Unico Nazionale</i>): the average of the zones' prices, weighted by demand. Solar output and demand are the sum of the zones. Calabria is a zone of its own from 2021; before, it was part of the South.</p>
+  <h3>What the two charts show</h3>
+  <p><b>The main chart shows one day, hour by hour.</b> It can be a real day or an average day. In the average day of a month, a season or a year, each hour is the average of that hour over all the days of the period: the price at 13:00 is the average of all the prices at 13:00.</p>
+  <p><b>The calendar below shows every day from 2016 to 2025, one small cell each.</b> Red: solar earned less than the average price of that day, because prices were lower in the hours when solar produces, around midday. Blue: it earned more, because prices were higher in those hours. The measure is called capture rate (see below). Click a cell to see the 24 hours of that day.</p>
+  <h3>What the terms mean</h3>
+  <dl>
+    <dt>Price (€/MWh)</dt>
+    <dd>The wholesale price of electricity in the zone in each hour, set the day before on the day-ahead market. 1 €/MWh = 0.1 cent per kWh.</dd>
+    <dt>Average price (€/MWh)</dt>
+    <dd>The average of the price over all hours of the day (or of the month, season or year), each hour counting the same. It is what a plant producing the same amount in every hour would earn.</dd>
+    <dt>Zonal capture price (€/MWh)</dt>
+    <dd>The average price solar power actually sold at in a market zone: each hour's price counts as much as the solar energy produced in that hour, so middays weigh most and nights not at all. On sunny middays there is a lot of cheap power, and the price drops just when solar sells, so the zonal capture price is usually below the average price.</dd>
+    <dt>Capture rate</dt>
+    <dd>Zonal capture price ÷ average price. 1 means solar sold at the average price; 0.50 means it earned half of it.</dd>
+    <dt>Price ÷ the day's average</dt>
+    <dd>Each hour's price divided by the average price of that day: 1 = the day's average, 0.5 = half of it. It leaves out the price level, which changes a lot between years (about 40 €/MWh in 2016, over 300 in 2022), and keeps only the shape of the day, so that years can be compared. For the average day of a month, season or year, each day is divided by its own average first.</dd>
+    <dt>Solar output ÷ demand</dt>
+    <dd>How much of the electricity used in an hour came from solar. Midday means from 11:00 to 15:00. At 50%, solar covers half of demand; above 100%, the zone produces more solar than it uses and sends the rest to other zones. High shares usually come with low midday prices.</dd>
+    <dt>Demand (GW)</dt>
+    <dd>The electricity used in the zone in each hour. The colour scale of each zone runs from 0 to the zone's highest hour in 2016–2025, so it does not change with the date.</dd>
+  </dl>
+</dialog>
+
+<footer>
+  <b>Data.</b> Prices: GME, day-ahead market (MGP), by market zone; Italy = PUN index (<i>Prezzo Unico Nazionale</i>), the average of the zones' prices weighted by demand, published by GME.
+  Solar output and demand by zone: ENTSO-E Transparency Platform. ENTSO-E misses about a fifth of Italian solar, so solar output ÷ demand is somewhat low; the capture price uses solar output only to weigh the hours, so it is little affected.
+  Market zones: GME/ARERA.
+</footer>
+
+<script>
+// ============================================================ labels and colours
+const ZCODES = ["NORD","CNOR","CSUD","SUD","CALA","SICI","SARD"];
+const ZLAB = {ITALIA:"Italy (whole country)",NORD:"North",CNOR:"Centre-North",CSUD:"Centre-South",SUD:"South",CALA:"Calabria",SICI:"Sicily",SARD:"Sardinia"};
+const YEARS = [2016,2017,2018,2019,2020,2021,2022,2023,2024,2025];
+const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+// yellow → brown = solar · magenta = hours above the price axis · grey = context only ·
+// red / blue = capture rate below / above 1 · purple = demand · blue = the second, compared line.
+const OVER = "#c51b7d", MAIN = "#191919", SECOND = "#1f5aa8", NODATA = "#e3e3e3";
+const SOLAR = [[0,"#ffffff"],[0.3,"#fde9a8"],[0.65,"#f6b555"],[1,"#b4530f"]];
+const PURPLE = [[0,"#ffffff"],[0.35,"#dadaeb"],[0.7,"#9e9ac8"],[1,"#54278f"]];
+const RDBU = [[0,"#b2182b"],[0.25,"#ef8a62"],[0.5,"#f2f2f2"],[0.75,"#67a9cf"],[1,"#2166ac"]];
+const FS = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--fs")) || 14;
+const FONT = {family:'system-ui, -apple-system, "Segoe UI", sans-serif', size:FS, color:"#191919"};
+
+// ============================================================ state
+// opens on the average day of the latest full year: an overview, not a hand-picked day
+const DEFAULT = {zone:"ITALIA", date:"2025-01-01", mode:"year", from:"2016-01-01", to:"2025-12-31", speed:"180", paxis:"200", unit:"eur",
+                 cmp:"none", cmpzone:"SICI", cmpyear:2016, bg:"share", avgline:false, capline:false};
+let S = structuredClone(DEFAULT), timer = null;
+const $ = id => document.getElementById(id);
+const yearOf = d => +d.slice(0,4), monthOf = d => +d.slice(5,7);
+const pad = n => String(n).padStart(2, "0");
+const noon = d => new Date(d + "T12:00:00");   // a date string read as local noon: same calendar day in every time zone
+const validDate = d => /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= "2016-01-01" && d <= "2025-12-31";
+// Calabria became a zone in 2021; before, it was part of the South: South prices, with a note
+const zoneAt = (z, year) => z === "CALA" && year < 2021 ? "SUD" : z;
+function zoneName(z, year) { return z === "SUD" && year < 2021 ? "South (incl. Calabria until 2020)" : ZLAB[z]; }
+
+// ============================================================ periods: one day, a month, or a season (meteorological)
+// a season starts in Mar, Jun, Sep or Dec; winter runs Dec–Feb, so winter 2024–25 = Dec 2024 + Jan–Feb 2025
+const SEASONS = {3:"Spring", 6:"Summer", 9:"Autumn", 12:"Winter"};
+function seasonStart(d) {   // [year, month] of the season's first month
+  const y = yearOf(d), m = monthOf(d);
+  return m === 12 ? [y, 12] : m <= 2 ? [y-1, 12] : [y, m - (m % 3)];
+}
+const seasonYear = d => { const [y, m] = seasonStart(d); return m === 12 ? y + 1 : y; };   // winter counts as the year of its Jan–Feb
+const seasonName = d => { const [y, m] = seasonStart(d); return m === 12 ? `Winter ${y}–${String(y+1).slice(2)}` : `${SEASONS[m]} ${y}`; };
+// the months ("YYYY-MM") of the period that contains date d, within the data (Jan 2016 – Dec 2025)
+function months(d, mode) {
+  if (mode === "month") return [d.slice(0,7)];
+  if (mode === "year") return MON.map((_, k) => `${d.slice(0,4)}-${pad(k+1)}`);
+  const [y, m] = seasonStart(d), out = [];
+  for (let k = 0; k < 3; k++) { const mm = (m - 1 + k) % 12 + 1, yy = y + Math.floor((m - 1 + k) / 12); out.push(`${yy}-${pad(mm)}`); }
+  return out.filter(s => s >= "2016-01" && s <= "2025-12");
+}
+// the date that stands for a period: a day; the 1st of a month; the 1st day of a season within the data
+function norm(d, mode) {
+  if (mode === "day") return d;
+  if (mode === "month") return d.slice(0,8) + "01";
+  if (mode === "year") return d.slice(0,4) + "-01-01";
+  return months(d, "season")[0] + "-01";
+}
+// the same period in another year (29 Feb → 28 Feb)
+function inYear(d, mode, year) {
+  const shift = year - (mode === "season" ? seasonYear(d) : yearOf(d));
+  let [y, m] = mode === "season" ? seasonStart(d) : [yearOf(d), monthOf(d)];
+  let day = mode === "day" ? +d.slice(8,10) : 1; y += shift;
+  if (m === 2 && day === 29 && !(y % 4 === 0)) day = 28;
+  const out = `${y}-${pad(m)}-${pad(day)}`;
+  return out < "2016-01-01" ? "2016-01-01" : out;   // winter 2015–16: only its Jan–Feb are in the data
+}
+function periodLabel(d, mode) {
+  if (mode === "day") return noon(d).toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short",year:"numeric"});
+  if (mode === "month") return noon(d).toLocaleDateString("en-GB",{month:"long",year:"numeric"}) + ", average day";
+  if (mode === "year") return `${yearOf(d)}, average day`;
+  const ms = months(d, "season"), full = ms.length === 3 ? "" : ms[0] === "2016-01" ? " (data from Jan 2016)" : " (data to Dec 2025)";
+  return `${seasonName(d)}, average day${full}`;
+}
+
+// ============================================================ hourly data
+const loading = {};
+function loadYear(y) {
+  if (window.HOURS?.[y]) return Promise.resolve();
+  return loading[y] ??= new Promise((ok, err) => { const s = document.createElement("script"); s.src = `data/hours_${y}.js`; s.onload = ok; s.onerror = err; document.head.appendChild(s); });
+}
+const mean = a => { const v = a.filter(x => x != null); return v.length ? v.reduce((p,q)=>p+q,0)/v.length : null; };
+// one series: the hours of a day, or the average day of a month or season, for one zone; plus the period's figures
+async function series(zone, d, mode) {
+  const idx = [];   // [year, day index] of every day in the period
+  if (mode === "day") { await loadYear(yearOf(d)); idx.push([yearOf(d), HOURS[yearOf(d)].days.indexOf(d)]); }
+  else for (const mo of months(d, mode)) {
+    const y = +mo.slice(0,4); await loadYear(y);
+    HOURS[y].days.forEach((dd, i) => { if (dd.slice(0,7) === mo) idx.push([y, i]); });
+  }
+  const z = zoneAt(zone, yearOf(d)), get = (y, i, h, k) => HOURS[y][zoneAt(zone, y)][k][i*24+h];
+  const prof = k => [...Array(24).keys()].map(h => mean(idx.map(([y, i]) => get(y, i, h, k))));
+  // price ÷ the day's average: each day divided by its own average first, then averaged over the period's days
+  const dayAvg = idx.map(([y, i]) => mean([...Array(24).keys()].map(h => get(y, i, h, "price"))));
+  const rel = [...Array(24).keys()].map(h => mean(idx.map(([y, i], k) => { const p = get(y, i, h, "price"), a = dayAvg[k];
+    return p == null || !(a > 0) ? null : p / a; })));
+  // the period's figures from all its hours: solar output = share × demand weighs the hours for the capture price
+  let ps = 0, sw = 0, pa = [], ms = 0, ml = 0;
+  for (const [y, i] of idx) for (let h = 0; h < 24; h++) {
+    const p = get(y, i, h, "price"), s = get(y, i, h, "share"), l = get(y, i, h, "load");
+    if (p != null) pa.push(p);
+    if (p != null && s != null && l != null) { ps += p*s*l; sw += s*l; }
+    if (h >= 11 && h < 15 && s != null && l != null) { ms += s*l; ml += l; }
+  }
+  const avg = mean(pa), cap = sw > 0 ? ps/sw : null;
+  return {zone, z, date:d, price:prof("price"), rel, share:prof("share"), load:prof("load"), avg, cap, midday: ml > 0 ? ms/ml : null};
+}
+// the month's average day behind a single day (grey line)
+async function monthLine(zone, d) { const r = await series(zone, d, "month"); return S.unit === "rel" ? r.rel : r.price; }
+
+// ============================================================ the hourly chart
+function where(zone, d) {
+  return zone === "CALA" && yearOf(d) < 2021 ? "Calabria (part of the South zone until 2020: South prices)" : zoneName(zoneAt(zone, yearOf(d)), yearOf(d));
+}
+function figures(r) {
+  const capName = r.z === "ITALIA" ? "capture price" : "zonal capture price";   // Italy is not a zone
+  return `average price ${r.avg.toFixed(0)}, ${capName} ${r.cap == null ? "–" : r.cap.toFixed(0)} €/MWh`
+       + (r.cap != null ? ` (capture rate ${(r.cap/r.avg).toFixed(2)})` : "");
+}
+async function drawDay() {
+  const d = S.date, cmp = comparing();
+  const A = await series(S.zone, d, S.mode);
+  const B = !cmp ? null : S.cmp === "zone" ? await series(S.cmpzone, d, S.mode) : await series(S.zone, inYear(d, S.mode, S.cmpyear), S.mode);
+  const grey = S.mode === "day" && !cmp ? await monthLine(S.zone, d) : null;
+  if (d !== S.date) return;   // the date moved on while data was loading
+  const label = r => `${r.zone === "ITALIA" ? "Italy" : where(r.zone, r.date)}, ${periodLabel(r.date, S.mode)}`;
+  if (!B) $("dayinfo").innerHTML = `<b>${label(A)}</b>: ${figures(A)}` + (sameYear() ? `<br>${S.cmpyear} is the year shown: choose another year to compare.` : "");
+  else $("dayinfo").innerHTML = [[A, MAIN], [B, SECOND]].map(([r, c]) =>
+      `<span style="color:${c}">●</span> <b>${label(r)}</b>: ${figures(r)}; midday solar output ${r.midday == null ? "–" : Math.round(r.midday*100) + "%"} of demand`).join("<br>");
+
+  // price in €/MWh on one of four fixed axes, or ÷ the day's average on a fixed 0–2 axis (it never moves with the date)
+  const REL = S.unit === "rel", Y = r => REL ? r.rel : r.price;
+  const HRS = [...Array(24).keys()], PCAP = REL ? 2 : +S.paxis, PTOP = PCAP*1.05;
+  const STEP = {100:20, 200:50, 400:100, 900:150};
+  const ticks = REL ? [0, 0.5, 1, 1.5, 2] : [...Array(PCAP/STEP[PCAP] + 1).keys()].map(k => k*STEP[PCAP]);
+  const clip = a => a.map(v => v == null ? null : Math.min(v, PCAP));
+  // the axis never moves by itself; if another one fits what is shown better, the menu lights up and marks it
+  const peak = Math.max(...(B ? [A, B] : [A]).flatMap(r => r.price).filter(v => v != null));
+  const best = [100, 200, 400, 900].find(a => peak <= a) ?? 900, better = !REL && best !== PCAP;
+  $("paxis").classList.toggle("better", better);
+  for (const o of $("paxis").options) o.textContent = `0–${o.value} €/MWh` + (better && +o.value === best ? " (fits better)" : "");
+  const traces = [], ann = []; let gap = false;
+  // background: only with one line; with two it could belong to only one of them
+  if (!B) {
+    const share = S.bg === "share", vals = share ? A.share : A.load;
+    const top = share ? 1 : DAILY.load_max[A.z];
+    // hours with no data (ENTSO-E gaps in Sardinia around dawn; the hour skipped when clocks go forward) in light grey,
+    // not transparent (a hole would show the gridlines and read as a glitch); a grey square in the legend line under the
+    // chart says so, always shown
+    const noData = vals.map(v => v == null ? 1 : null); gap = noData.some(v => v);
+    if (gap) traces.push({type:"heatmap", x:HRS, y:[0, PTOP], z:[noData, noData], zmin:0, zmax:1, colorscale:[[0,NODATA],[1,NODATA]], showscale:false, hoverinfo:"skip"});
+    const cbar = share ? {title:{text:"Solar output ÷ demand", side:"right"}, tickvals:[0,0.25,0.5,0.75,1], ticktext:["0%","25%","50%","75%","≥ 100%"], len:0.85, thickness:14}
+                       : {title:{text:`Demand, ${ZLAB[A.z]} (GW)`, side:"right"}, len:0.85, thickness:14};
+    traces.push({type:"heatmap", x:HRS, y:[0, PTOP], z:[0,1].map(() => vals.map(v => v == null ? null : Math.min(v, top))), zmin:0, zmax:top, hoverinfo:"skip",
+      colorscale: share ? SOLAR : PURPLE, colorbar:cbar});
+  }
+  if (grey) traces.push({x:HRS, y:clip(grey), mode:"lines", line:{color:"#999", width:1.5}, hoverinfo:"skip"});
+  for (const [r, c] of B ? [[B, SECOND], [A, MAIN]] : [[A, MAIN]]) {
+    const over = HRS.filter(h => Y(r)[h] > PCAP);
+    const hov = h => [r.price[h], r.share[h], r.load[h], r.rel[h]];
+    const ht = (REL ? "%{x}:00 · %{customdata[3]:.2f} × the day's average (%{customdata[0]:.0f} €/MWh)" : "%{x}:00 · %{customdata[0]:.0f} €/MWh");
+    traces.push({x:HRS, y:clip(Y(r)), mode:"lines+markers", line:{color:c, width:2.5}, marker:{size:5}, customdata:HRS.map(hov),
+      hovertemplate: ht + " · solar output %{customdata[1]:.0%} of demand · demand %{customdata[2]:.1f} GW<extra></extra>"});
+    traces.push({x:over, y:over.map(() => PCAP), mode:"markers", marker:{symbol:"triangle-up", size:11, color:OVER, line:{color:"#fff", width:1}},
+      customdata:over.map(hov), hovertemplate: ht + " (above the axis)<extra></extra>"});
+    {   // average price dashed, capture price dotted, each with its own tick box; labelled at the right end: average above its line, capture below
+      // ÷ the day's average: the average is 1 and the capture price becomes the capture rate
+      const av = REL ? 1 : r.avg, cv = r.cap == null ? null : REL ? r.cap / r.avg : r.cap, fmt = v => REL ? v.toFixed(2) : v.toFixed(0);
+      for (const [v, dash, name, ya, on] of [[av, "dash", "average", "bottom", S.avgline], [cv, "dot", REL ? "capture rate" : "capture", "top", S.capline]]) {
+        if (v == null || !on) continue;
+        if (REL && name === "average" && r === B) continue;   // ÷ the day's average: the average is 1 for both lines, drawn once
+        traces.push({x:[-0.5, 23.5], y:[Math.min(v, PCAP), Math.min(v, PCAP)], mode:"lines", line:{color:c, width:1.5, dash}, hoverinfo:"skip"});
+        ann.push({x:23.5, y:Math.min(v, PCAP), xanchor:"right", yanchor:ya, showarrow:false, text:`${name} ${fmt(v)}`,
+          font:{size:FS*0.95, color:c}, bgcolor:"rgba(255,255,255,0.8)"});
+      }
+    }
+  }
+  Plotly.react("day", traces, {font:FONT, margin:{l:FS*4,r:10,t:8,b:FS*3.4}, showlegend:false, dragmode:false, annotations:ann,
+      yaxis:{title: REL ? "Price ÷ the day's average" : "Price (€/MWh)", range:[0, PTOP], tickvals:ticks,
+             ticktext:ticks.map((t,k) => k === ticks.length-1 && (REL || PCAP < 900) ? "≥ " + t : String(t)), layer:"above traces", gridcolor:"rgba(0,0,0,0.12)"},
+      xaxis:{title:{text:"Hour of the day (local time)", standoff:FS*0.6}, range:[-0.5,23.5], dtick:3, layer:"above traces", gridcolor:"rgba(0,0,0,0.12)"}}, {displayModeBar:false, responsive:true});
+}
+
+// ============================================================ calendar strip: every day 2016–2025, capture rate of the day
+// one row per year, one column per day; columns follow a leap-year calendar so 1 March is in the same column every year
+const DOY = d => { const t = Date.UTC(2000, monthOf(d)-1, +d.slice(8,10)); return Math.round((t - Date.UTC(2000,0,1))/864e5); };
+const MSTART = [...Array(12).keys()].map(m => DOY(`2000-${pad(m+1)}-01`));
+const stripZ = {};
+function stripData(zone) {   // [year rows][366 columns]; Calabria before 2021 = South
+  if (stripZ[zone]) return stripZ[zone];
+  const z = YEARS.map(() => Array(366).fill(null)), t = YEARS.map(() => Array(366).fill(""));
+  DAILY.days.forEach((d, i) => {
+    const y = yearOf(d), v = DAILY[zoneAt(zone, y)]?.[i], r = y - 2016, c = DOY(d);
+    z[r][c] = v == null ? null : Math.min(v, 2);
+    t[r][c] = `${noon(d).toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short",year:"numeric"})}: capture rate ${v == null ? "–" : v.toFixed(2)}`;
+  });
+  return stripZ[zone] = {z, t};
+}
+function drawStrip() {
+  const {z, t} = stripData(S.zone);
+  $("striptitle").innerHTML = `<b>Overview: ${S.zone === "ITALIA" ? "Italy" : ZLAB[S.zone]}, capture rate for every day of 2016–2025</b>`;
+  // the period shown above, outlined with one frame per year row (a season in winter spans two rows: Dec and Jan–Feb)
+  const sel = S.mode === "day" ? [S.date] : DAILY.days.filter(d => months(S.date, S.mode).includes(d.slice(0,7)));
+  const rows = {}; sel.forEach(d => { const y = yearOf(d), c = DOY(d); (rows[y] ??= [c, c]); rows[y][0] = Math.min(rows[y][0], c); rows[y][1] = Math.max(rows[y][1], c); });
+  const frames = Object.entries(rows).map(([y, [a, b]]) => ({type:"rect", x0:a-0.5, x1:b+0.5, y0:+y-0.5, y1:+y+0.5, line:{color:"#000", width:1.5}, fillcolor:"rgba(0,0,0,0)"}));
+  Plotly.react("strip", [
+    {type:"heatmap", x:[...Array(366).keys()], y:YEARS, z, text:t, hovertemplate:"%{text}<extra></extra>", zmin:0, zmax:2, colorscale:RDBU, xgap:0, ygap:1,
+     colorbar:{title:{text:"Capture rate", side:"right"}, tickvals:[0,0.5,1,1.5,2], ticktext:["0","0.5","1","1.5","≥ 2"], thickness:14, len:1}},
+  ], {font:FONT, margin:{l:FS*4,r:10,t:4,b:FS*1.8}, showlegend:false, dragmode:false, shapes:frames,
+      xaxis:{range:[-0.5,365.5], tickvals:MSTART, ticktext:MON, ticklabelmode:"period", showgrid:false, zeroline:false, fixedrange:true},
+      yaxis:{autorange:"reversed", tickvals:YEARS, ticktext:YEARS.map(String), tickfont:{size:FS*0.8}, showgrid:false, fixedrange:true}},
+    {displayModeBar:false, responsive:true});
+}
+
+// ============================================================ controls
+const D0 = Date.UTC(2016,0,1), DAY = 864e5;
+const dayIdx = d => Math.round((Date.parse(d + "T00:00:00Z") - D0)/DAY);
+const idxDay = k => new Date(D0 + k*DAY).toISOString().slice(0,10);
+const lo = () => norm(S.from, S.mode), hi = () => norm(S.to, S.mode);
+const clampDate = d => d < lo() ? lo() : d > hi() ? hi() : d;
+// one step = one day, one month, or in season mode the same season one year on (spring 2016 → spring 2017);
+// while playing it loops between "from" and "to"
+function step(dir, loop) {
+  if (S.mode === "season") {
+    let s = norm(inYear(S.date, "season", seasonYear(S.date) + dir), "season");
+    if (s > hi() || s < lo() || s === S.date) {
+      if (!loop) return;   // no earlier / later year of this season in the period: stay
+      let yy = seasonYear(lo()); s = norm(inYear(S.date, "season", yy), "season");
+      while (s < lo()) s = norm(inYear(S.date, "season", ++yy), "season");
+    }
+    S.date = s; update(); return;
+  }
+  const d = new Date(S.date + "T12:00:00Z");
+  if (S.mode === "day") d.setUTCDate(d.getUTCDate() + dir);
+  else if (S.mode === "year") d.setUTCFullYear(yearOf(S.date) + dir, 0, 1);
+  else d.setUTCFullYear(yearOf(S.date), monthOf(S.date) - 1 + dir, 1);
+  let s = norm(d.toISOString().slice(0,10) < "2016-01-01" ? "2016-01-01" : d.toISOString().slice(0,10), S.mode);
+  if (loop && (s > hi() || s < lo())) s = lo();
+  S.date = clampDate(s); update();
+}
+function sliderTicks() {
+  const a = dayIdx(lo()), b = dayIdx(S.to), span = Math.max(1, b - a), out = [];
+  if (span > 2*366) { for (const y of YEARS) { const k = dayIdx(y + "-01-01"); if (k >= a && k <= b) out.push([k, y]); } }
+  else {
+    const ms = []; for (let d = new Date(lo().slice(0,8) + "01T12:00:00Z"); d.toISOString().slice(0,10) <= S.to; d.setUTCMonth(d.getUTCMonth() + 1)) ms.push(d.toISOString().slice(0,10));
+    const every = Math.ceil(ms.length / 12);
+    ms.forEach((m, j) => { const k = dayIdx(m); if (k >= a && j % every === 0) out.push([k, MON[+m.slice(5,7)-1] + (m.slice(5,7) === "01" || !out.length ? " " + m.slice(0,4) : "")]); });
+  }
+  $("yearticks").innerHTML = out.map(([k, t]) => `<span style="left:${((k-a)/span*100).toFixed(2)}%">${t}</span>`).join("");
+}
+function togglePlay() {
+  if (timer) { clearInterval(timer); timer = null; $("play").textContent = "▶ Play"; return; }
+  $("play").textContent = "❚❚ Pause";
+  if (S.date < lo() || S.date > hi()) S.date = lo();
+  timer = setInterval(() => step(1, true), +S.speed * (S.mode === "day" ? 1 : S.mode === "month" ? 4 : 8));
+}
+function build() {
+  ["ITALIA", ...ZCODES].forEach(z => { $("zonesel").add(new Option(ZLAB[z], z)); $("cmpzone").add(new Option(ZLAB[z], z)); });
+  YEARS.forEach(y => $("cmpyear").add(new Option(y, y)));
+  $("zonesel").onchange = e => { S.zone = e.target.value; update(); };
+  $("cmp").onchange = e => { S.cmp = e.target.value; update(); };
+  $("cmpzone").onchange = e => { S.cmpzone = e.target.value; update(); };
+  $("cmpyear").onchange = e => { S.cmpyear = +e.target.value; update(); };
+  $("bg").onchange = e => { S.bg = e.target.value; update(); };
+  $("avgline").onchange = e => { S.avgline = e.target.checked; update(); };
+  $("capline").onchange = e => { S.capline = e.target.checked; update(); };
+  for (const id of ["date","from","to"]) { $(id).min = "2016-01-01"; $(id).max = "2025-12-31"; }
+  $("paxis").onchange = e => { S.paxis = e.target.value; update(); };
+  $("unit").onchange = e => { S.unit = e.target.value; update(); };
+  // the seasons are in the same menu: choosing one shows its average day; arrows and Play then move year by year
+  $("mode").onchange = e => { const v = e.target.value;
+    if (v[0] === "s") { const m = +v.slice(1), y = S.mode === "season" ? seasonYear(S.date) : yearOf(S.date);
+      const d = m === 12 ? `${y-1}-12-01` : `${y}-${pad(m)}-01`; S.mode = "season"; S.date = norm(d < "2016-01-01" ? "2016-01-01" : d, "season"); }
+    else { S.mode = v; S.date = clampDate(norm(S.date, S.mode)); }
+    update(); };
+  // in season mode the slider picks the year; the season stays the one chosen in the "by" menu
+  $("slider").oninput = e => { const day = idxDay(+e.target.value);
+    S.date = S.mode === "season" ? norm(inYear(S.date, "season", yearOf(day)), "season") : norm(day, S.mode); update(); };
+  $("date").onchange = e => { const d = e.target.value; if (!validDate(d)) return;
+    if (d < S.from || d > S.to) { S.from = "2016-01-01"; S.to = "2025-12-31"; } S.mode = "day"; S.date = d; update(); };
+  $("from").onchange = e => { if (!validDate(e.target.value)) return; S.from = e.target.value; if (S.to < S.from) S.to = S.from; S.date = clampDate(S.date); update(); };
+  $("to").onchange = e => { if (!validDate(e.target.value)) return; S.to = e.target.value; if (S.to < S.from) S.from = S.to; S.date = clampDate(S.date); update(); };
+  for (const id of ["date","from","to"]) $(id).onblur = () => sync();
+  $("prev").onclick = () => step(-1);
+  $("next").onclick = () => step(1);
+  $("play").onclick = togglePlay;
+  $("speed").onchange = e => { S.speed = e.target.value; if (timer) { togglePlay(); togglePlay(); } };
+  $("reset").onclick = () => { if (timer) togglePlay(); S = structuredClone(DEFAULT); update(); };
+  $("guidebtn").onclick = () => $("guide").showModal();
+  $("guideclose").onclick = () => $("guide").close();
+  MON.forEach((m, k) => $("gomonth").add(new Option(m, pad(k+1))));
+  for (const id of ["fromyear","toyear"]) YEARS.forEach(y => $(id).add(new Option(y, y)));
+  // "go to" follows the period shown: a date for single days, a month, or a year (also for seasons: the same season of that year)
+  const goTo = () => {
+    const y = +$("goyear").value;
+    const d = S.mode === "season" ? norm(inYear(S.date, "season", y), "season") : S.mode === "month" ? `${y}-${$("gomonth").value}-01` : `${y}-01-01`;
+    if (d < lo() || d > hi()) { S.from = "2016-01-01"; S.to = "2025-12-31"; }
+    S.date = d; update(); };
+  $("gomonth").onchange = goTo; $("goyear").onchange = goTo;
+  $("fromyear").onchange = e => { S.from = e.target.value + "-01-01"; if (S.to < S.from) S.to = e.target.value + "-12-31"; S.date = clampDate(S.date); update(); };
+  $("toyear").onchange = e => { S.to = e.target.value + "-12-31"; if (S.to < S.from) S.from = e.target.value + "-01-01"; S.date = clampDate(S.date); update(); };
+  $("pickdate").onclick = () => { try { $("date").showPicker(); } catch (e) { $("date").focus(); } };
+}
+// nothing is compared with itself: a zone gives way to another one; a year stays chosen (Play may just be passing
+// through it), but the second line is off for that year and the line above the chart says why
+const shownYear = () => S.mode === "season" ? seasonYear(S.date) : yearOf(S.date);
+const sameYear = () => S.cmp === "year" && S.cmpyear === shownYear();
+const comparing = () => S.cmp !== "none" && !sameYear();
+function avoidSelf() {
+  if (S.cmpzone === S.zone) S.cmpzone = S.zone === "SICI" ? "NORD" : "SICI";
+  for (const o of $("cmpzone").options) o.disabled = o.value === S.zone;
+}
+function sync() {
+  avoidSelf();
+  const cmp = comparing();
+  $("zonesel").value = S.zone; $("mode").value = S.mode === "season" ? "s" + seasonStart(S.date)[1] : S.mode; $("speed").value = S.speed; $("paxis").value = S.paxis; $("unit").value = S.unit;
+  $("paxis").disabled = S.unit === "rel"; 
+  $("cmp").value = S.cmp; $("cmpzone").value = S.cmpzone; $("cmpyear").value = S.cmpyear;
+  $("cmpzone").style.display = S.cmp === "zone" ? "" : "none"; $("cmpyear").style.display = S.cmp === "year" ? "" : "none";
+  $("bg").value = S.bg; $("bg").disabled = cmp; $("bgnote").textContent = cmp ? "off while comparing" : "";
+  $("avgline").checked = S.avgline; $("capline").checked = S.capline;
+  $("bgline").textContent = "Black line: price in each hour" + (S.unit === "rel" ? " ÷ the day's average" : "") + (cmp ? (S.cmp === "zone" ? "; blue line: the zone compared." : "; blue line: the year compared.") : S.mode === "day" ? "; thin grey: the month's average day." : ".")
+    + (cmp ? "" : S.bg === "share" ? " Background: solar output ÷ demand." : " Background: demand.");
+  $("date").value = S.date; $("from").value = S.from; $("to").value = S.to;
+  $("slider").min = dayIdx(lo()); $("slider").max = dayIdx(S.to); $("slider").value = dayIdx(S.date); sliderTicks();
+  $("datelabel").textContent = S.mode === "day" ? noon(S.date).toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short",year:"numeric"})
+                             : S.mode === "month" ? noon(S.date).toLocaleDateString("en-GB",{month:"long",year:"numeric"}) : S.mode === "year" ? String(yearOf(S.date)) : seasonName(S.date);
+  const single = S.mode === "day", show = (id, on) => { $(id).style.display = on ? "" : "none"; };
+  show("pickdate", single); $("pickdate").parentNode.style.display = single ? "" : "none"; show("goto", !single); show("gomonth", S.mode === "month");
+  for (const id of ["from","to"]) { show(id, single); show(id + "year", !single); $(id + "year").value = yearOf(S[id]); }
+  const winter = S.mode === "season" && seasonStart(S.date)[1] === 12;   // winter 2024–25 is the one of Jan–Feb 2025
+  $("goyear").replaceChildren(...(winter ? [...YEARS, 2026] : YEARS).map(y => new Option(winter ? `${y-1}–${String(y).slice(2)}` : y, y)));
+  $("goyear").value = shownYear(); $("gomonth").value = S.date.slice(5,7);
+  $("modenote").textContent = S.mode === "day" ? "The prices of that date." : "Each hour is the average of that hour over all the days of the period.";
+}
+let busy = false, again = false;
+async function update() {
+  if (busy) { again = true; return; } busy = true;
+  try { sync(); await drawDay(); drawStrip(); }
+  catch (err) { console.error(err); }
+  finally { busy = false; }
+  if (again) { again = false; update(); }
+}
+build(); update().then(() => {
+  const fit = () => ["day", "strip"].forEach(id => $(id).data && Plotly.Plots.resize(id));
+  requestAnimationFrame(fit); window.addEventListener("load", fit);
+  // the chart's box shrinks when the line above it grows to two lines (compare): redraw at the new height,
+  // otherwise Plotly keeps the old height and the hour axis is cut off
+  let lastH = 0;
+  new ResizeObserver(() => { const h = $("day").clientHeight; if (h && h !== lastH) { lastH = h; $("day").data && Plotly.Plots.resize("day"); } }).observe($("day"));
+  // click a day in the strip: show that single day above, whatever period was shown
+  $("strip").on("plotly_click", ev => {
+    const p = ev.points.find(q => q.data.type === "heatmap"); if (!p) return;
+    const y = p.y, dt = new Date(Date.UTC(2000,0,1) + p.x*864e5), d = `${y}-${pad(dt.getUTCMonth()+1)}-${pad(dt.getUTCDate())}`;
+    if (!validDate(d) || (d.slice(5) === "02-29" && y % 4)) return;
+    if (d < S.from || d > S.to) { S.from = "2016-01-01"; S.to = "2025-12-31"; }
+    S.mode = "day"; S.date = d; update();
+  });
+});
+</script>
+</body>
+</html>
