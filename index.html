@@ -63,9 +63,12 @@
   .inforow #dayinfo { flex: 1 1 auto; min-width: 0; }
   .inforow label { margin-right: 4px; font-weight: 650; white-space: nowrap; }
   .chartbox { position: relative; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
-  #paxis { width: 9.5em; }   /* fixed: it must not jump during Play when an option gets "(fits better)" */
+  #paxis { width: 13em; }   /* fixed: it must not jump during Play when the axis shown gets or loses "(best fit)" */
   #paxis.better { outline: 3px solid var(--theme); outline-offset: 1px; background: #dbe8f8; font-weight: 650; }
+  #paxis.above { outline: none; background: #c51b7d; border-color: #c51b7d; color: #fff; font-weight: 650; }   /* prices go above the axis: the magenta of the triangles */
+  #paxis option { background: #fff; color: var(--ink); }
   dialog h3 { font-size: 1.15em; margin: 1.1em 0 .3em; color: var(--theme); } dialog p { margin: .3em 0; } dialog li { margin: .25em 0; }
+  dialog h4 { font-size: .9em; margin: 1em 0 -.2em; text-transform: uppercase; letter-spacing: .05em; color: var(--theme); } dialog dl { margin: 0; }
   #pickdate { white-space: nowrap; font-size: .9em; }
   /* the strip: first what it is (the overview), then what to do with it, in the colour of the controls */
   .cta { color: var(--theme); font-weight: 650; margin-left: .5em; }
@@ -79,7 +82,7 @@
   .striplab { margin: .3em 0 0; font-size: .95em; }
   #strip { height: 150px; }
 
-  .layout { display: grid; grid-template-columns: 18em 1fr; gap: .7em; padding: .2em 1em .6em; flex: 1 0 auto; height: calc(100vh - 4em); min-height: 520px; }
+  .layout { display: grid; grid-template-columns: 18em 1fr; gap: .7em; padding: .2em 1em .6em; flex: 1 0 auto; height: calc(100vh - 4em); min-height: 560px; }
   .panel { background: var(--panel); border-radius: .4em; padding: .5em .75em; overflow-y: auto; }
   .panel section { padding: .1em 0 .45em; border-bottom: 1px solid var(--line); margin-bottom: .45em; }
   .panel h3 { font-size: 1.05em; margin: 0 0 .35em; text-transform: uppercase; letter-spacing: .03em; display: flex; align-items: center; gap: .45em; }
@@ -147,28 +150,32 @@
 <dialog id="guide">
   <button id="guideclose" style="float:right">Close</button>
   <h2>Guide</h2>
-  <h3>Why Italy has several electricity prices</h3>
-  <p>The Italian power market is split into seven zones: North, Centre-North, Centre-South, South, Calabria, Sicily and Sardinia. While the power lines between them can carry all the power traded, the zones share one price. When a line is full, the market splits, and the zone with too much power gets a lower price than the others. This often happens in the South and on the islands, at midday.</p>
-  <p>For Italy (whole country) the page shows the PUN index (<i>Prezzo Unico Nazionale</i>): the average of the zones' prices, weighted by demand. Solar output and demand are the sum of the zones. Calabria is a zone of its own from 2021; before, it was part of the South.</p>
   <h3>What the two charts show</h3>
-  <p><b>The main chart shows one day, hour by hour.</b> It can be a real day or an average day. In the average day of a month, a season or a year, each hour is the average of that hour over all the days of the period: the price at 13:00 is the average of all the prices at 13:00.</p>
-  <p><b>The calendar below shows every day from 2016 to 2025, one small cell each.</b> Red: solar earned less than the average price of that day, because prices were lower in the hours when solar produces, around midday. Blue: it earned more, because prices were higher in those hours. The measure is called capture rate (see below). Click a cell to see the 24 hours of that day.</p>
-  <h3>What the terms mean</h3>
+  <p><b>The main chart shows one day, hour by hour.</b> It can be a real day or an average day. In the average day of a month, a season or a year, each hour is the average of that hour over all the days of the period: the price at 13:00 is the average of all the prices at 13:00 over the period. Magenta triangles mark hours priced above the price axis shown, which you can change in the Price axis menu.</p>
+  <p><b>The calendar below shows every day from 2016 to 2025.</b> On red days, solar earned less than the average price of that day, because prices were lower in the hours around midday (11:00–15:00), when solar produces more. On blue days, it earned more, because prices were higher in those hours. The measure shown is called capture rate (see below). Click a cell to see the 24 hours of that day in the main chart.</p>
+  <h3>Why Italy has several electricity prices</h3>
+  <p>The Italian power market is split into seven zones: North, Centre-North, Centre-South, South, Calabria, Sicily and Sardinia. While the power lines between them can carry all the power traded, the zones share one price. When a line is full, the market splits, and the zone with too much power gets a lower price than the others. This often happens in the South and on the islands, at midday. Calabria has been a zone of its own since 2021: before, it was part of the South.</p>
+  <p>For Italy (whole country) the page shows the PUN index (<i>Prezzo Unico Nazionale</i>): the average of the zones' prices, weighted by demand. Solar output and demand are the sum of the zones' data.</p>
+  <h3>What each term measures</h3>
+  <h4>Prices</h4>
   <dl>
     <dt>Price (€/MWh)</dt>
     <dd>The wholesale price of electricity in the zone in each hour, set the day before on the day-ahead market. 1 €/MWh = 0.1 cent per kWh.</dd>
     <dt>Average price (€/MWh)</dt>
-    <dd>The average of the price over all hours of the day (or of the month, season or year), each hour counting the same. It is what a plant producing the same amount in every hour would earn.</dd>
+    <dd>The average of the price over all hours of the day (or of the period shown), with equal weight per hour. It is what a plant producing the same amount in every hour would earn.</dd>
     <dt>Zonal capture price (€/MWh)</dt>
     <dd>The average price solar power actually sold at in a market zone: each hour's price counts as much as the solar energy produced in that hour, so middays weigh most and nights not at all. On sunny middays there is a lot of cheap power, and the price drops just when solar sells, so the zonal capture price is usually below the average price.</dd>
     <dt>Capture rate</dt>
-    <dd>Zonal capture price ÷ average price. 1 means solar sold at the average price; 0.50 means it earned half of it.</dd>
+    <dd>Zonal capture price ÷ average price. 1 means that solar sold at the average price.</dd>
     <dt>Price ÷ the day's average</dt>
-    <dd>Each hour's price divided by the average price of that day: 1 = the day's average, 0.5 = half of it. It leaves out the price level, which changes a lot between years (about 40 €/MWh in 2016, over 300 in 2022), and keeps only the shape of the day, so that years can be compared. For the average day of a month, season or year, each day is divided by its own average first.</dd>
+    <dd>Each hour's price divided by the average price of that day: 1 means that the hour's price was the same as the day's average. This measure leaves out the price level, which changes a lot between years (from about 40 €/MWh in 2016 to over 300 in 2022). For the average day of a month, season or year, each day is divided by its own average first.</dd>
+  </dl>
+  <h4>Power</h4>
+  <dl>
     <dt>Solar output ÷ demand</dt>
-    <dd>How much of the electricity used in an hour came from solar. Midday means from 11:00 to 15:00. At 50%, solar covers half of demand; above 100%, the zone produces more solar than it uses and sends the rest to other zones. High shares usually come with low midday prices.</dd>
+    <dd>How much of the electricity used in an hour came from solar. Above 100%, the zone produces more solar power than it uses, and sends the rest to other zones. High shares usually come with low midday prices.</dd>
     <dt>Demand (GW)</dt>
-    <dd>The electricity used in the zone in each hour. The colour scale of each zone runs from 0 to the zone's highest hour in 2016–2025, so it does not change with the date.</dd>
+    <dd>The electricity used in the zone in each hour. Using 1 GW for one hour takes 1,000 MWh. The colour scale of each zone runs from 0 to the zone's highest hour in 2016–2025.</dd>
   </dl>
 </dialog>
 
@@ -313,7 +320,8 @@ async function drawDay() {
   const peak = Math.max(...(B ? [A, B] : [A]).flatMap(r => r.price).filter(v => v != null));
   const best = [100, 200, 400, 900].find(a => peak <= a) ?? 900, better = !REL && best !== PCAP;
   $("paxis").classList.toggle("better", better);
-  for (const o of $("paxis").options) o.textContent = `0–${o.value} €/MWh` + (better && +o.value === best ? " (fits better)" : "");
+  $("paxis").classList.toggle("above", !REL && peak > PCAP);
+  for (const o of $("paxis").options) o.textContent = `0–${o.value} €/MWh` + (!REL && +o.value === best ? " (best fit)" : "");
   const traces = [], ann = []; let gap = false;
   // background: only with one line; with two it could belong to only one of them
   if (!B) {
@@ -325,7 +333,7 @@ async function drawDay() {
     const noData = vals.map(v => v == null ? 1 : null); gap = noData.some(v => v);
     if (gap) traces.push({type:"heatmap", x:HRS, y:[0, PTOP], z:[noData, noData], zmin:0, zmax:1, colorscale:[[0,NODATA],[1,NODATA]], showscale:false, hoverinfo:"skip"});
     const cbar = share ? {title:{text:"Solar output ÷ demand", side:"right"}, tickvals:[0,0.25,0.5,0.75,1], ticktext:["0%","25%","50%","75%","≥ 100%"], len:0.85, thickness:14}
-                       : {title:{text:`Demand, ${ZLAB[A.z]} (GW)`, side:"right"}, len:0.85, thickness:14};
+                       : {title:{text:"Demand (GW)", side:"right"}, len:0.85, thickness:14};
     traces.push({type:"heatmap", x:HRS, y:[0, PTOP], z:[0,1].map(() => vals.map(v => v == null ? null : Math.min(v, top))), zmin:0, zmax:top, hoverinfo:"skip",
       colorscale: share ? SOLAR : PURPLE, colorbar:cbar});
   }
@@ -381,7 +389,7 @@ function drawStrip() {
   Plotly.react("strip", [
     {type:"heatmap", x:[...Array(366).keys()], y:YEARS, z, text:t, hovertemplate:"%{text}<extra></extra>", zmin:0, zmax:2, colorscale:RDBU, xgap:0, ygap:1,
      colorbar:{title:{text:"Capture rate", side:"right"}, tickvals:[0,0.5,1,1.5,2], ticktext:["0","0.5","1","1.5","≥ 2"], thickness:14, len:1}},
-  ], {font:FONT, margin:{l:FS*4,r:10,t:4,b:FS*1.8}, showlegend:false, dragmode:false, shapes:frames,
+  ], {font:FONT, margin:{l:FS*4,r:10,t:4,b:FS*2.1}, showlegend:false, dragmode:false, shapes:frames,
       xaxis:{range:[-0.5,365.5], tickvals:MSTART, ticktext:MON, ticklabelmode:"period", showgrid:false, zeroline:false, fixedrange:true},
       yaxis:{autorange:"reversed", tickvals:YEARS, ticktext:YEARS.map(String), tickfont:{size:FS*0.8}, showgrid:false, fixedrange:true}},
     {displayModeBar:false, responsive:true});
@@ -494,7 +502,7 @@ function sync() {
   $("cmpzone").style.display = S.cmp === "zone" ? "" : "none"; $("cmpyear").style.display = S.cmp === "year" ? "" : "none";
   $("bg").value = S.bg; $("bg").disabled = cmp; $("bgnote").textContent = cmp ? "off while comparing" : "";
   $("avgline").checked = S.avgline; $("capline").checked = S.capline;
-  $("bgline").textContent = "Black line: price in each hour" + (S.unit === "rel" ? " ÷ the day's average" : "") + (cmp ? (S.cmp === "zone" ? "; blue line: the zone compared." : "; blue line: the year compared.") : S.mode === "day" ? "; thin grey: the month's average day." : ".")
+  $("bgline").textContent = "Black line: price by hour" + (S.unit === "rel" ? " ÷ the day's average" : "") + (cmp ? (S.cmp === "zone" ? ", blue line: the zone compared." : ", blue line: the year compared.") : S.mode === "day" ? ", grey line: month's average day." : ".")
     + (cmp ? "" : S.bg === "share" ? " Background: solar output ÷ demand." : " Background: demand.");
   $("date").value = S.date; $("from").value = S.from; $("to").value = S.to;
   $("slider").min = dayIdx(lo()); $("slider").max = dayIdx(S.to); $("slider").value = dayIdx(S.date); sliderTicks();
